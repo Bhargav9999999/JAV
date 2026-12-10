@@ -33,7 +33,6 @@ export class GeminiProvider implements AIProvider {
     const ai = getClient()
     const { agent, messages, mode, contextMemory } = request
 
-    // Build system prompt with mode awareness and memory context
     const systemParts = [agent.systemPrompt]
 
     if (mode === 'research') {
@@ -52,14 +51,11 @@ export class GeminiProvider implements AIProvider {
       )
     }
 
-    // Convert to Gemini content format
-    // Gemini requires alternating user/model turns; assistant → model
     const contents = messages.map((m) => ({
       role: m.role === 'assistant' ? ('model' as const) : ('user' as const),
       parts: [{ text: m.content }],
     }))
 
-    // Gemini requires the first turn to be user
     if (contents.length === 0 || contents[0].role !== 'user') {
       throw new AIProviderError(
         'Conversation must start with a user message.',
@@ -77,12 +73,15 @@ export class GeminiProvider implements AIProvider {
       )
 
       const streamPromise = ai.models.generateContentStream({
-        model: agent.modelId,
+        model: agent.modelId, // 'gemini-3.5-flash-lite'
         contents,
         config: {
           systemInstruction: systemParts.join('\n\n'),
-          // thinking_level is supported by gemini-3.5-flash-lite
-          // via the config object in @google/genai SDK
+          thinkingConfig: {
+            // GenerateContent API requires uppercase enum values
+            // e.g., agent.thinkingLevel 'medium' -> 'MEDIUM'
+            thinkingLevel: agent.thinkingLevel.toUpperCase() as 'MINIMAL' | 'LOW' | 'MEDIUM' | 'HIGH',
+          },
         },
       })
 
@@ -102,7 +101,6 @@ export class GeminiProvider implements AIProvider {
       const message =
         error instanceof Error ? error.message : 'Unknown Gemini error'
 
-      // Classify error for retry logic
       const isRateLimit =
         message.includes('429') || message.toLowerCase().includes('rate')
       const isAuth =
