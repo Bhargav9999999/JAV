@@ -1,0 +1,13 @@
+{
+  "name": "JARVIS & VERONA",
+  "short_name": "J&V",
+  "description": "Dual AI Research Command Centre",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#030712",
+  "theme_color": "#0EA5E9",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
