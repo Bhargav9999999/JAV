@@ -1,9 +1,9 @@
 import { createClient } from '@/lib/supabase/server'
+import { generateEmbedding } from './embeddings'
 
 /**
- * Retrieve relevant memory context for a chat request.
- * Phase 3 uses simple recency + importance ranking.
- * Phase 6 will add semantic search via pgvector.
+ * Retrieve semantically relevant memory context using pgvector.
+ * Falls back to recency+importance ranking if embedding fails.
  */
 export async function retrieveMemoryContext(
   userId: string,
@@ -12,8 +12,37 @@ export async function retrieveMemoryContext(
 ): Promise<string> {
   const supabase = await createClient()
 
-  // Phase 3: keyword match on content + importance ordering
-  // This is intentionally simple; Phase 6 replaces with pgvector
+  // Try semantic search first
+  const embedding = await generateEmbedding(query)
+
+  if (embedding) {
+    const { data, error } = await supabase.rpc('search_memory', {
+      p_user_id: userId,
+      p_embedding: embedding as unknown as string,
+      p_match_threshold: 0.65,
+      p_match_count: limit,
+    })
+
+    if (!error && data && data.length > 0) {
+      // Update access stats
+      const ids = data.map((m: { id: string }) => m.id)
+      await supabase
+        .from('memory_entries')
+        .update({
+          last_accessed_at: new Date().toISOString(),
+        })
+        .in('id', ids)
+
+      return data
+        .map(
+          (m: { category: string; content: string; similarity: number }) =>
+            `[${m.category}] ${m.content}`
+        )
+        .join('\n')
+    }
+  }
+
+  // Fallback: recency + importance
   const { data, error } = await supabase
     .from('memory_entries')
     .select('content, category, importance')
