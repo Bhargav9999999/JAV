@@ -1,0 +1,12 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/research-processor",
+      "schedule": "*/2 * * * *"
+    },
+    {
+      "path": "/api/cron/reminders",
+      "schedule": "*/5 * * * *"
+    }
+  ]
+}
