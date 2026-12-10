@@ -1,0 +1,71 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  createRecognition,
+  isSpeechRecognitionSupported,
+} from '@/services/speech/recognition'
+
+export function useVoiceRecognition(onFinalTranscript: (text: string) => void) {
+  const [isListening, setIsListening] = useState(false)
+  const [interimTranscript, setInterimTranscript] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [isSupported, setIsSupported] = useState(false)
+  const recognitionRef = useRef<ReturnType<typeof createRecognition>>(null)
+
+  useEffect(() => {
+    setIsSupported(isSpeechRecognitionSupported())
+  }, [])
+
+  const startListening = useCallback(() => {
+    if (!isSpeechRecognitionSupported()) {
+      setError('Speech recognition is not supported in this browser. Use Chrome or Edge.')
+      return
+    }
+
+    setError(null)
+    setInterimTranscript('')
+
+    const recognition = createRecognition({
+      onTranscript: (text, isFinal) => {
+        if (isFinal) {
+          setInterimTranscript('')
+          onFinalTranscript(text)
+        } else {
+          setInterimTranscript(text)
+        }
+      },
+      onError: (err) => {
+        setError(err)
+        setIsListening(false)
+      },
+      onEnd: () => {
+        setIsListening(false)
+      },
+    })
+
+    if (recognition) {
+      recognitionRef.current = recognition
+      try {
+        recognition.start()
+        setIsListening(true)
+      } catch {
+        setError('Could not start recognition. It may already be active.')
+      }
+    }
+  }, [onFinalTranscript])
+
+  const stopListening = useCallback(() => {
+    recognitionRef.current?.stop()
+    setIsListening(false)
+  }, [])
+
+  return {
+    isListening,
+    interimTranscript,
+    error,
+    isSupported,
+    startListening,
+    stopListening,
+  }
+}
