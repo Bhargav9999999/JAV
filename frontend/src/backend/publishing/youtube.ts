@@ -1,4 +1,5 @@
 import { google } from 'googleapis'
+import { Readable } from 'stream'
 
 interface YouTubeUploadParams {
   videoUrl: string
@@ -17,10 +18,12 @@ export async function uploadToYouTube(params: YouTubeUploadParams): Promise<stri
 
   const youtube = google.youtube({ version: 'v3', auth: oauth2Client })
 
-  // Fetch video from public URL into a buffer
+  // Fetch video from public URL
   const videoRes = await fetch(params.videoUrl)
   if (!videoRes.ok) throw new Error(`Failed to fetch video: ${videoRes.status}`)
-  const buffer = Buffer.from(await videoRes.arrayBuffer())
+  
+  const arrayBuffer = await videoRes.arrayBuffer()
+  const buffer = Buffer.from(arrayBuffer)
 
   const res = await youtube.videos.insert({
     part: ['snippet', 'status'],
@@ -32,7 +35,9 @@ export async function uploadToYouTube(params: YouTubeUploadParams): Promise<stri
       },
       status: { privacyStatus: params.privacy },
     },
-    media: { body: require('stream').Readable.from(buffer) },
+    media: { 
+      body: Readable.from(buffer) 
+    },
   })
 
   const videoId = res.data.id
